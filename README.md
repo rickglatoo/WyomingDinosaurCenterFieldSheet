@@ -19,7 +19,7 @@ Field teams use this app to log paleontological specimens at the moment of disco
 - **Chain of custody** — every specimen gets an immutable custody event log from discovery onward
 - **GPS + compass capture** — tap to fill coordinates and specimen orientation from device sensors
 - **Photo management** — capture or pick photos, stored in Supabase Storage under `{site}/{specimen}/`
-- **Role-based access** — collector, manager, and admin roles enforced at the database level
+- **Role-based access** — intern, staff, registrar, management, researcher, and admin roles in the live schema
 - **Radial map points** — up to 4 reference point measurements (A–D) per specimen
 - **Auto catalog numbers** — format `{SITE}-{YYYY}-{###}`, scans existing records to prevent duplicates
 
@@ -57,7 +57,7 @@ wdc-field/
 
 ## Database Schema
 
-The schema lives in `supabase-schema.sql`. Five tables:
+The schema lives in `supabase-schema.sql`, captured from production on 2026-11-30. The five original field tables are:
 
 | Table | DwC Class | Description |
 |-------|-----------|-------------|
@@ -67,7 +67,7 @@ The schema lives in `supabase-schema.sql`. Five tables:
 | `custody_events` | — | Immutable chain-of-custody log |
 | `media` | associatedMedia | Photos and files |
 
-See `supabase-schema.sql` for field definitions and Darwin Core comments.
+The live schema also includes `audit_log`, `intake_jobs`, `formations`, `taxa`, `elements`, `vocabularies`, and `genera` (12 tables total), plus the private `media` and `intake` buckets. See `supabase-schema.sql` for exact field definitions.
 
 ---
 
@@ -90,7 +90,7 @@ Public production settings live in `config.js`. Never put a service-role or secr
 
 ### 3. Staging and deployment
 
-See [STAGING.md](STAGING.md) for the GitHub Pages `/staging/` setup, Supabase provisioning, required GitHub environment variables, database migrations, acceptance tests, and promotion to production. The setup is prepared locally; hosting and database activation require the account configuration described there.
+See [STAGING.md](STAGING.md) for the GitHub Pages `/staging/` setup, Supabase provisioning, required GitHub environment variables, database migrations, acceptance tests, and promotion to production. The staging Supabase database is provisioned and verified; GitHub Pages activation remains pending as described there.
 
 ```powershell
 npm test
@@ -103,11 +103,7 @@ The Pages workflow builds `main` at the site root and the `staging` branch under
 
 ## User Roles
 
-| Role | Permissions |
-|------|-------------|
-| `collector` | Create occurrences and locations; edit own records |
-| `manager` | Edit any record; delete media |
-| `admin` | Full access; manage users; delete records |
+The live database defines `intern`, `staff`, `registrar`, `management`, `researcher`, and `admin`. The older app still contains collector/manager assumptions; reconcile those UI checks before accepting every role in staging. Exact permissions are defined by the SQL policies and grants.
 
 The schema uses Supabase Row Level Security. Verify live policies and grants before release; [STAGING.md](STAGING.md#findings-to-resolve-during-staging-acceptance) records permission issues identified in the checked-in baseline.
 
@@ -119,15 +115,15 @@ Field app labels map to standard DwC terms:
 
 | App Label | Database Column | Darwin Core Term |
 |-----------|----------------|-----------------|
-| Specimen # | `catalog_number` | catalogNumber |
-| Date Discovered | `event_date` | eventDate |
-| Collector | `recorded_by` | recordedBy |
+| Specimen # | `catalogNumber` | catalogNumber |
+| Date Discovered | `eventDate` | eventDate |
+| Collector | `recordedBy` | recordedBy |
 | Taxon | `scientific_name` | scientificName |
 | Formation | `formation` | formation |
 | Associations | `associated_occurrences` | associatedOccurrences |
 | GPS | `decimal_latitude` / `decimal_longitude` | decimalLatitude / decimalLongitude |
 
-Field-level Darwin Core comments are in `supabase-schema.sql`.
+Exact column names and types are in `supabase-schema.sql`.
 
 ---
 

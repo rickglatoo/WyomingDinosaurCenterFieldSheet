@@ -61,10 +61,11 @@ test('both builds are complete and invalid staging inputs produce no artifact', 
   } finally { rmSync(directory, { recursive: true, force: true }); }
 });
 
-test('fresh database baseline matches the setup schema and fields consumed by the app', () => {
+test('fresh database baseline matches the setup schema and verified production field types', () => {
   const schema = readFileSync(path.join(__dirname, '../supabase-schema.sql'), 'utf8');
   assert.equal(schema, readFileSync(path.join(__dirname, '../supabase/migrations/20261130000000_initial_schema.sql'), 'utf8'));
-  assert.match(schema, /is_archived\s+boolean/);
-  assert.match(schema, /approx_position_known\s+boolean/);
-  assert.match(schema, /ready_for_removal\s+boolean/);
+  assert.match(schema, /"is_archived"\s+boolean/);
+  // Preserve production's current types; boolean conversion is a future migration.
+  assert.match(schema, /"approx_position_known"\s+text/);
+  assert.match(schema, /"ready_for_removal"\s+text/);
 });

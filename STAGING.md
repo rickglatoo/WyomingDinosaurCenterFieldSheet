@@ -4,9 +4,9 @@
 
 The app is a static, vanilla JavaScript PWA. `index.html` contains authentication,
 site management, specimen forms, custody history, photo handling and sync.
-Supabase provides password authentication, five public tables (`profiles`,
-`locations`, `occurrences`, `custody_events`, `media`) and the private `media`
-Storage bucket. Browser localStorage holds pending record writes and cached
+Supabase provides password authentication and 12 public tables: the five original
+field tables plus `audit_log`, `intake_jobs`, `formations`, `taxa`, `elements`,
+`vocabularies`, and `genera`. The `media` and `intake` Storage buckets are private. Browser localStorage holds pending record writes and cached
 sites; IndexedDB holds pending photos. `sw.js` caches the app for offline use.
 There is no application server to provision: GitHub Pages serves the files.
 
@@ -19,14 +19,18 @@ README references to `SCHEMA.md` and `old/` did not match files in this checkout
 | Environment | App source | Pages path | Supabase |
 | --- | --- | --- | --- |
 | Production | `main` | `/WyomingDinosaurCenterFieldSheet/` | Existing `xgvulkoqtqvgyprggvay` project |
-| Staging | `staging` | `/WyomingDinosaurCenterFieldSheet/staging/` | New, separate staging project |
+| Staging | `staging` | `/WyomingDinosaurCenterFieldSheet/staging/` | `numaywmbqrnrxpzugswu` (`wdc-field-staging`) |
 
 The expected URLs, assuming the README's GitHub Pages configuration, are:
 
 - Production: https://rickglatoo.github.io/WyomingDinosaurCenterFieldSheet/
 - Staging: https://rickglatoo.github.io/WyomingDinosaurCenterFieldSheet/staging/
 
-These URLs and the current live database have not been authenticated or verified.
+The staging database was created and verified on 2026-11-30. Pages hosting is
+still pending. Production Auth currently has Site URL
+`https://wyomingdinosaurcenter.github.io`; verify the actual production hosting
+URL before changing publishing settings. The URLs above describe the planned
+layout in this repository, not a verified live deployment.
 The combined workflow also works under a custom domain because asset URLs and
 service-worker precache paths are relative to each app's scope.
 
@@ -52,38 +56,43 @@ staging. Older installed workers used origin-wide cache searches and cleanup.
 
 ## 1. Provision the staging Supabase project
 
-Create a new Supabase project named `wdc-field-staging` in the appropriate
-organization and region. Review the account's available project capacity and
-pricing when creating it. Use a distinct database password. Do not connect the
-staging app to production or copy production specimen records, photos or users.
+The staging project is provisioned in the **Wyoming Dinosaur Center** organization
+in **us-west-2**, alongside production:
 
-This step needs authenticated Supabase access. The Supabase plugin is currently
-disabled by the workspace administrator, and this machine has no configured CLI
-or Supabase credentials. No project has been created by these local changes.
+- Name: `wdc-field-staging`
+- Project reference: `numaywmbqrnrxpzugswu`
+- URL: https://numaywmbqrnrxpzugswu.supabase.co
+- Dashboard: https://supabase.com/dashboard/project/numaywmbqrnrxpzugswu
+- The generated database password is stored encrypted under the current Windows
+  user's LocalAppData WDC directory, outside the repository. No secret is committed.
 
-Copy the staging project reference, project URL, and **publishable** key or legacy
-**anon** key. These frontend credentials are public and rely on RLS. A secret or
-service-role key must never be placed in browser configuration.
+The initial migration was replaced **before its first application** with a
+schema-only snapshot of the live production database on 2026-11-30. The live
+database had substantially outgrown the original repository SQL, including six
+roles: `intern`, `staff`, `registrar`, `management`, `researcher`, `admin`.
+The baseline was applied to the empty staging database in a transaction and
+recorded as version `20261130000000` in its Supabase migration history.
+**Do not initialize this staging project again.** Add new migrations instead.
 
-For a fresh staging project, apply the migrations under `supabase/migrations`
-with the workflow below. Alternatively, run `supabase-schema.sql` once in its
-SQL Editor, but do not then run the initial migration again without reconciling
-migration history. Choose one initialization method.
+Verified staging matches production for all 12 tables and 186 column types, both
+enums, all constraints and indexes, four functions, 11 triggers, 35 public/Storage
+policies, table grants and both bucket configurations. A staging-only transaction
+verified the Auth profile trigger, an intern's site/specimen/custody/media writes,
+specimen update and audit events; it was rolled back. All 12 tables, Auth users
+and Storage objects remain empty. No production records, users or photos were
+copied, and production was not modified. Reference/lookup rows are also empty;
+add reviewed sample data before testing any feature that depends on them.
 
-The baseline matches the checked-in schema with three app/schema inconsistencies
-corrected: `locations.is_archived` is present, and
-`occurrences.approx_position_known` and `ready_for_removal` are booleans, as
-written and read by the app. **This baseline is for an empty database. Never
-apply it to the existing production project.** It has not yet been executed
-against PostgreSQL or compared to the live production schema.
+Staging Auth Site URL and allowed redirect URL point only to the planned staging
+Pages URL. Email/password Auth is enabled with email confirmation, matching the
+selected production settings. SMTP settings, OAuth provider secrets, Edge
+Functions and external integrations were not copied.
 
-Before staging is accepted as production-representative, obtain a schema-only
-export of production and compare columns, types, constraints, grants, functions,
-RLS policies, Storage policies and bucket settings with the baseline. Supabase's
-documented existing-project workflow uses `supabase db pull --remote` after
-linking the project. Pull into a separate working directory for comparison; review
-any proposed migration-history changes before confirming them. Keep all data out
-of the export. Reconcile drift before applying a new migration to production.
+For **another new, empty project**, apply the migration files once. The baseline
+requires PostgreSQL 17, reflected in local Supabase configuration. Never apply
+this baseline to an existing production database. Before future production
+migrations, compare against production again and reconcile migration history
+without replaying the baseline.
 
 Create dedicated test users through Authentication and promote a test admin with:
 
@@ -92,7 +101,7 @@ update public.profiles set role = 'admin'
 where email = 'your-staging-test-user@example.com';
 ```
 
-Also create collector and manager test users. In staging Auth URL configuration,
+Also create intern, staff, management and any other role-specific test users. In staging Auth URL configuration,
 set Site URL to the staging URL above and add that exact URL to allowed redirect
 URLs. Configure any invitation/recovery email settings separately. The current
 app signs in with email/password; recovery and invitation completion screens are
@@ -131,9 +140,9 @@ environment. Remove/disable any previous Pages publisher so it cannot overwrite
 the combined artifact. Keep `main` protected and require the `Check app` check
 on pull requests; restrict direct pushes so features are tested on staging first.
 
-For an empty staging database, run **Apply staging database migrations** from the
-Actions tab and select the `staging` branch. It applies only committed staging
-migrations. Then run **Deploy production and staging** from `main` or `staging`
+The current staging database already has the baseline applied. Run **Apply
+staging database migrations** from the Actions tab on the `staging` branch only
+when adding later migrations. Then run **Deploy production and staging** from `main` or `staging`
 and confirm both URLs load. No production database migration is automated here.
 
 ## 3. Local checks
@@ -165,7 +174,7 @@ are uploaded, so SQL, documentation, tests and workflow source are excluded.
    Do not edit previously applied migrations. Prefer additive schema changes
    compatible with the currently running production app.
 3. Merge into `staging`. If needed, run its database migration workflow, then
-   rerun Pages deployment. Test with synthetic data and all three user roles.
+   rerun Pages deployment. Test with synthetic data and the relevant live user roles.
 4. Test login/logout, site creation/editing/archive, specimen creation/editing,
    custody events, photo upload/viewing, offline save/reconnect, and installed
    iPhone/iPad behavior. Confirm test records/photos appear only in staging and
@@ -184,23 +193,29 @@ compatible with schema changes and existing queued offline records.
 
 ## Findings to resolve during staging acceptance
 
+- Production stores `approx_position_known` and `ready_for_removal` as text,
+  while the older app writes booleans and reads these fields by truthiness.
+  Staging preserves the live types; correct the client or add a reviewed
+  conversion migration before relying on round-trip Yes/No behavior.
+- Production roles have moved beyond the app's collector/manager checks.
+  Test and reconcile each role's UI behavior against the live policies.
 - The checked-in profile update policy permits a user to update their own row
-  without limiting columns. Verify live grants: absent column-level restrictions,
-  a collector could change their own role. Test this explicitly and fix the
-  policy/grants before accepting role-based access as secure.
+  without limiting columns. The live table grants also allow UPDATE, so the
+  inherited policy/grant combination needs a separate fix to prevent users
+  from changing their own roles.
 - Fresh-schema Storage policies permit insert/select/delete but do not provide
   UPDATE, while photo uploads use `upsert: true`. Retrying an existing photo path
   may fail; exercise retry behavior and compare live policies.
 - Sync catches some errors without surfacing them, and the specimen save flow
   can say “saved and synced” with queue items still pending. Acceptance should
   check database rows and remaining queue items, not only toast messages.
-- Fresh-schema location updates require manager/admin, while collectors can
+- Live location updates have role restrictions, while signed-in users can
   create locations and the client may later update them. Test permissions and
   queue retries by role before adjusting that existing behavior.
 
-These are pre-existing behaviors identified during code review, not verified
-findings against the live project. They have not been silently changed as part
-of environment setup.
+The schema and grants were checked against production; UI retry and error
+behaviors still need staging browser/device tests. Existing application and
+permission behavior was preserved during schema replication.
 
 ## References
 

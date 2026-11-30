@@ -1,0 +1,4 @@
+project_id = "wdc-field"
+
+[db.seed]
+enabled = false

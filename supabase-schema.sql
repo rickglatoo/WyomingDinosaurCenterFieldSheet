@@ -68,6 +68,7 @@ create table locations (
 
   -- [WDC] Site codes and reference markers
   site_code            text not null,      -- short all-caps code, e.g. "DDD"
+  is_archived          boolean not null default false,
   site_name            text,               -- full descriptive name
 
   -- [DwC] Location
@@ -171,7 +172,7 @@ create table occurrences (
 
   -- [WDC] Condition at discovery
   in_situ                 text,                         -- Yes / No / Unknown
-  approx_position_known   text,
+  approx_position_known   boolean,
   bone_missing_pct        text,
   pre_depositional_pct    text,
   pre_depositional_condition  text[] default '{}',
@@ -192,7 +193,7 @@ create table occurrences (
   mapped_by               text,
   physical_map_date       date,
   placed_on_map_by        text,
-  ready_for_removal       text,
+  ready_for_removal       boolean,
 
   -- [WDC] Removal and collection workflow
   date_collected          date,

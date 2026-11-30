@@ -15,6 +15,8 @@
 <link rel="apple-touch-icon" sizes="152x152" href="WDC_fieldApp.png">
 <link rel="apple-touch-icon" sizes="120x120" href="WDC_fieldApp.png">
 <link rel="icon" type="image/png" href="WDC_fieldApp.png">
+<script src="config.js"></script>
+<script src="runtime-config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
   *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
@@ -371,9 +373,11 @@
   @keyframes toastOut { to { opacity:0; transform:translateX(-50%) translateY(10px); } }
   .form-actions { display: flex; gap: 10px; margin-top: 20px; padding-bottom: 20px; }
   .form-actions .btn { flex: 1; }
+  #environment-banner { position: fixed; z-index: 10000; bottom: 0; left: 0; right: 0; text-align: center; background: #ffdf80; color: #302000; font: bold 12px sans-serif; padding: 3px 8px env(safe-area-inset-bottom, 3px); pointer-events: none; }
 </style>
 </head>
 <body>
+<div id="environment-banner" hidden role="status">STAGING — Test data only</div>
 <div id="app">
 
   <!-- SPLASH -->
@@ -999,9 +1003,13 @@
 // ════════════════════════════════════════════════════════════
 //  SUPABASE INIT
 // ════════════════════════════════════════════════════════════
-const SUPABASE_URL = 'https://xgvulkoqtqvgyprggvay.supabase.co';
-const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InhndnVsa29xdHF2Z3lwcmdndmF5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODI0MjEwNTUsImV4cCI6MjA5Nzk5NzA1NX0.-918Ro2JqRI251SgZPpMmpi0gfxrM6jUSGuXz7tBYVE';
-const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+const appEnv = globalThis.WDC_ENV;
+if (!appEnv) throw new Error("App configuration is unavailable.");
+const sb = supabase.createClient(appEnv.supabaseUrl, appEnv.supabaseAnonKey, { auth: appEnv.authOptions });
+if (appEnv.environment === "staging") {
+  document.title = "WDC Field App — Staging";
+  document.getElementById("environment-banner").hidden = false;
+}
 
 // ════════════════════════════════════════════════════════════
 //  APP STATE
@@ -1023,8 +1031,8 @@ let lastSupabaseOk = true; // tracks whether last Supabase call succeeded
 // ════════════════════════════════════════════════════════════
 //  OFFLINE QUEUE
 // ════════════════════════════════════════════════════════════
-const QUEUE_KEY = 'wdc_offline_queue';
-const IDBNAME = 'wdc-field-photos';
+const QUEUE_KEY = appEnv.storageKey('wdc_offline_queue');
+const IDBNAME = appEnv.photoDBName;
 const NETWORK_TIMEOUT_MS = 8000; // fall back to local data after 8s
 
 // Race a Supabase promise against a timeout; resolves to {data,error} either way
@@ -1445,15 +1453,15 @@ async function loadLocationsCache() {
     // locationsCache already holds last-known data; just re-render
   } else {
     locationsCache = data || [];
-    localStorage.setItem('wdc_sites_cache', JSON.stringify(locationsCache));
+    localStorage.setItem(appEnv.storageKey('wdc_sites_cache'), JSON.stringify(locationsCache));
   }
   if (!locationsCache.length) {
-    try { locationsCache = JSON.parse(localStorage.getItem('wdc_sites_cache') || '[]'); } catch {}
+    try { locationsCache = JSON.parse(localStorage.getItem(appEnv.storageKey('wdc_sites_cache')) || '[]'); } catch {}
   }
   // Restore active site from localStorage, validate it still exists
-  const saved = localStorage.getItem('wdc_active_site');
+  const saved = localStorage.getItem(appEnv.storageKey('wdc_active_site'));
   activeSiteId = (saved && locationsCache.find(l => l.id === saved)) ? saved : null;
-  if (!activeSiteId) localStorage.removeItem('wdc_active_site');
+  if (!activeSiteId) localStorage.removeItem(appEnv.storageKey('wdc_active_site'));
   renderSitesList();
   populateLocationDropdowns();
   // Update specimens title if a site is active
@@ -1486,7 +1494,7 @@ function renderSitesList() {
 
 function selectSite(id) {
   activeSiteId = (activeSiteId === id) ? null : id; // tap again to deselect
-  localStorage.setItem('wdc_active_site', activeSiteId || '');
+  localStorage.setItem(appEnv.storageKey('wdc_active_site'), activeSiteId || '');
   renderSitesList();
   // Update specimens title
   const site = locationsCache.find(l => l.id === activeSiteId);
@@ -1513,7 +1521,7 @@ async function deleteSite() {
   if (error) { showToast('Error: ' + error.message); return; }
   if (activeSiteId === id) {
     activeSiteId = null;
-    localStorage.removeItem('wdc_active_site');
+    localStorage.removeItem(appEnv.storageKey('wdc_active_site'));
     const title = document.getElementById('specimens-page-title');
     if (title) title.textContent = 'Specimens';
   }

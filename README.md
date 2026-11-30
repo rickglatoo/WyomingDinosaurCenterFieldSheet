@@ -32,7 +32,7 @@ Field teams use this app to log paleontological specimens at the moment of disco
 | Database & Auth | [Supabase](https://supabase.com) (PostgreSQL + Auth + Storage) |
 | Hosting | [GitHub Pages](https://pages.github.com) |
 | Standards | Darwin Core · PaleoContext Extension |
-| Runtime | Vanilla JS PWA — no framework, no build step |
+| Runtime | Vanilla JS PWA; Node.js tooling packages deployments |
 
 ---
 
@@ -40,13 +40,17 @@ Field teams use this app to log paleontological specimens at the moment of disco
 
 ```
 wdc-field/
-├── index.html              # Complete single-file PWA
-├── sw.js                   # Service worker (offline caching)
-├── WDC_fieldApp.png        # Splash screen image
-├── supabase-schema.sql     # Full database schema — run once in Supabase SQL Editor
-├── SCHEMA.md               # Complete schema reference and Darwin Core crosswalk
-├── README.md               # This file
-└── old/                    # Archived v1 files (Google Sheets / Cloudflare Worker)
+├── index.html              # App UI, field forms, auth and offline sync
+├── config.js               # Public production configuration
+├── runtime-config.js       # Environment validation and storage isolation
+├── sw.js                   # Scoped offline caching
+├── manifest.json           # Installed PWA metadata
+├── supabase-schema.sql     # Fresh-database setup schema
+├── supabase/migrations/    # Versioned database migrations
+├── scripts/build.mjs       # Production/staging static builds
+├── test/                   # Environment and cache isolation tests
+├── .github/workflows/      # Checks, Pages deployment and staging migrations
+└── STAGING.md              # Setup, acceptance tests and release process
 ```
 
 ---
@@ -63,7 +67,7 @@ The schema lives in `supabase-schema.sql`. Five tables:
 | `custody_events` | — | Immutable chain-of-custody log |
 | `media` | associatedMedia | Photos and files |
 
-See `SCHEMA.md` for the full field-by-field reference including Darwin Core term mappings.
+See `supabase-schema.sql` for field definitions and Darwin Core comments.
 
 ---
 
@@ -72,7 +76,7 @@ See `SCHEMA.md` for the full field-by-field reference including Darwin Core term
 ### 1. Database
 
 1. Create a [Supabase](https://supabase.com) project
-2. Open **SQL Editor** → paste the contents of `supabase-schema.sql` → **Run**
+2. For a **new, empty database only**, apply the migration in `supabase/migrations`, or run `supabase-schema.sql` once through SQL Editor. Do not apply the initial schema to an existing production database.
 3. Go to **Authentication → Users → Add user** and create your account
 4. Promote yourself to admin:
    ```sql
@@ -82,16 +86,18 @@ See `SCHEMA.md` for the full field-by-field reference including Darwin Core term
 
 ### 2. App configuration
 
-Update the Supabase credentials in `index.html` (top of the `<script>` block):
+Public production settings live in `config.js`. Never put a service-role or secret key in browser code. Staging uses a separate Supabase project; its config is generated at build time and has no production fallback.
 
-```javascript
-const SUPABASE_URL  = 'https://your-project.supabase.co';
-const SUPABASE_ANON = 'your-anon-public-key';
+### 3. Staging and deployment
+
+See [STAGING.md](STAGING.md) for the GitHub Pages `/staging/` setup, Supabase provisioning, required GitHub environment variables, database migrations, acceptance tests, and promotion to production. The setup is prepared locally; hosting and database activation require the account configuration described there.
+
+```powershell
+npm test
+node scripts/build.mjs production
 ```
 
-### 3. Deploy
-
-Push to GitHub. Enable **GitHub Pages** from the repo settings (source: main branch, root directory). The app is live at `https://{username}.github.io/{repo}/`.
+The Pages workflow builds `main` at the site root and the `staging` branch under `/staging/`, then publishes both together. Production keeps its existing browser storage; staging uses separate queues, cached sites, photos, and Auth sessions.
 
 ---
 
@@ -103,7 +109,7 @@ Push to GitHub. Enable **GitHub Pages** from the repo settings (source: main bra
 | `manager` | Edit any record; delete media |
 | `admin` | Full access; manage users; delete records |
 
-All permissions are enforced by Supabase Row Level Security — not just the UI.
+The schema uses Supabase Row Level Security. Verify live policies and grants before release; [STAGING.md](STAGING.md#findings-to-resolve-during-staging-acceptance) records permission issues identified in the checked-in baseline.
 
 ---
 
@@ -121,7 +127,7 @@ Field app labels map to standard DwC terms:
 | Associations | `associated_occurrences` | associatedOccurrences |
 | GPS | `decimal_latitude` / `decimal_longitude` | decimalLatitude / decimalLongitude |
 
-Full crosswalk in `SCHEMA.md`.
+Field-level Darwin Core comments are in `supabase-schema.sql`.
 
 ---
 
